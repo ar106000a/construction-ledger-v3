@@ -137,9 +137,9 @@ export default async function handler(req, res) {
           `UPDATE inventory_batches
            SET quantity_remaining = $1,
                status = $2,
-               closed_at = CASE WHEN $2 = 'sold_out' THEN $4::timestamptz ELSE closed_at END
+               closed_at = CASE WHEN $5 = 'sold_out' THEN $4::timestamptz ELSE closed_at END
            WHERE id = $3`,
-          [newRemaining, newStatus, alloc.batch.id, saleTimestampIso]
+          [newRemaining, newStatus, alloc.batch.id, saleTimestampIso, newStatus]
         );
 
         await client.query(
