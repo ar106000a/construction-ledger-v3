@@ -17,6 +17,7 @@ const overlayStyle = {
 export default function SaleModal({ batch, onClose, onSubmit }) {
   const [quantity, setQuantity] = useState('');
   const [totalAmount, setTotalAmount] = useState('');
+  const [saleDate, setSaleDate] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -39,9 +40,13 @@ export default function SaleModal({ batch, onClose, onSubmit }) {
       return;
     }
 
+    // datetime-local has no timezone info, so interpret it in the
+    // browser's local timezone, then convert to a real ISO instant.
+    const isoDate = saleDate ? new Date(saleDate).toISOString() : undefined;
+
     setSubmitting(true);
     try {
-      await onSubmit(batch.product_id, qty, total, batch.id);
+      await onSubmit(batch.product_id, qty, total, batch.id, isoDate);
     } catch (err) {
       setError(err.message || 'Could not record sale.');
     } finally {
@@ -89,7 +94,16 @@ export default function SaleModal({ batch, onClose, onSubmit }) {
           onChange={(e) => setTotalAmount(e.target.value)}
           placeholder={`avg cost was $${batch.avg_cost_per_unit}`}
           required
+          style={{ marginBottom: 12 }}
         />
+
+        <label className="field-label">Sale date &amp; time</label>
+        <input
+          type="datetime-local"
+          value={saleDate}
+          onChange={(e) => setSaleDate(e.target.value)}
+        />
+        <p className="eyebrow" style={{ marginTop: 6 }}>Leave blank to use right now.</p>
 
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', marginTop: 10 }}>
           {impliedUnitPrice ? (

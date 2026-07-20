@@ -10,12 +10,17 @@ const newRow = () => ({ key: rowSeq++, product_id: '', quantity: '', amount: '' 
 // out of one specific batch, use the "Log a Sale" button on that batch's
 // card in the Stock Yard instead.
 //
+// One date/time field applies to the WHOLE submission — every row in
+// this batch is recorded as happening at that same moment, rather than
+// each row picking its own date.
+//
 // Submission is sequential and NOT atomic across rows: each row is its
 // own committed sale on the backend, so if row 3 fails (e.g. not enough
 // stock), rows 1 and 2 have already gone through. Results are reported
 // per row so nothing is silently lost.
 export default function MultiSaleForm({ products, onSold }) {
   const [rows, setRows] = useState([newRow()]);
+  const [saleDate, setSaleDate] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [results, setResults] = useState(null);
 
@@ -36,6 +41,9 @@ export default function MultiSaleForm({ products, onSold }) {
     setSubmitting(true);
     setResults(null);
 
+    // Same instant applied to every row, resolved once up front.
+    const isoDate = saleDate ? new Date(saleDate).toISOString() : undefined;
+
     const validRows = rows.filter((r) => r.product_id && r.quantity && r.amount);
     const outcomes = [];
 
@@ -45,7 +53,8 @@ export default function MultiSaleForm({ products, onSold }) {
         await api.recordSale({
           product_id: row.product_id,
           quantity_sold: parseInt(row.quantity, 10),
-          total_amount_received: parseFloat(row.amount)
+          total_amount_received: parseFloat(row.amount),
+          sale_date: isoDate
         });
         outcomes.push({ key: row.key, product: product?.name, ok: true });
       } catch (err) {
@@ -80,6 +89,16 @@ export default function MultiSaleForm({ products, onSold }) {
     <form className="form-card" onSubmit={handleSubmit}>
       <div className="section-head" style={{ marginBottom: 12 }}>
         <span className="section-title" style={{ fontSize: '1rem' }}>Record Sale — Multiple Products</span>
+      </div>
+
+      <div className="field" style={{ maxWidth: 260, marginBottom: 18 }}>
+        <label className="field-label">Sale date &amp; time (applies to all rows below)</label>
+        <input
+          type="datetime-local"
+          value={saleDate}
+          onChange={(e) => setSaleDate(e.target.value)}
+        />
+        <p className="eyebrow" style={{ marginTop: 6 }}>Leave blank to use right now.</p>
       </div>
 
       {results && (

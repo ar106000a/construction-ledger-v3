@@ -36,12 +36,17 @@ export const api = {
   // ---- Stock / batches ----
   getBatches: () => request('stock', { method: 'GET' }),
 
-  // batch = { product_id, total_cost, quantity_bought }
+  // batch = { product_id, total_cost, quantity_bought, batch_date? }
+  // batch_date omitted -> defaults to now, server-side.
   createBatch: (batch) =>
     request('stock', { method: 'POST', body: JSON.stringify(batch) }),
 
-  // sale = { product_id, quantity_sold, total_amount_received, batch_id? }
+  // Only succeeds if the batch has zero recorded sales (enforced server-side).
+  deleteBatch: (id) => request(`stock?id=${id}`, { method: 'DELETE' }),
+
+  // sale = { product_id, quantity_sold, total_amount_received, batch_id?, sale_date? }
   // batch_id omitted -> FIFO across active batches for that product.
+  // sale_date omitted -> defaults to now, server-side.
   recordSale: (sale) =>
     request('sales', { method: 'POST', body: JSON.stringify(sale) }),
 

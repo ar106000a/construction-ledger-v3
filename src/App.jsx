@@ -12,6 +12,22 @@ import LedgerTable from './components/LedgerTable.jsx';
 
 const SESSION_KEY = 'yard-ledger-authed';
 
+// A batch "exists" in a given month snapshot if it was delivered by that
+// month or earlier. Combined with BatchCard's own statusForMonth (same
+// rule, applied to closed_at), this gives the "batch shows as Active in
+// June, Sold Out in July" behavior for a batch delivered June / closed July.
+function batchVisibleInMonth(batch, month) {
+  if (!month) return true;
+  return batch.created_at.slice(0, 7) <= month;
+}
+
+function statusForMonth(batch, month) {
+  if (!month) return batch.status;
+  const closedMonth = batch.closed_at ? batch.closed_at.slice(0, 7) : null;
+  if (closedMonth && closedMonth <= month) return 'sold_out';
+  return 'active';
+}
+
 export default function App() {
   const [authed, setAuthed] = useState(() => sessionStorage.getItem(SESSION_KEY) === 'true');
   const [tab, setTab] = useState('stock');
@@ -21,6 +37,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [creatingBatch, setCreatingBatch] = useState(false);
   const [sellingBatch, setSellingBatch] = useState(null);
+  const [stockMonth, setStockMonth] = useState('');
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
@@ -88,14 +105,25 @@ export default function App() {
     }
   }
 
+  async function handleDeleteBatch(batchId) {
+    try {
+      await api.deleteBatch(batchId);
+      showToast('Batch deleted.');
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
   // Called from the per-batch SaleModal: always an override sale against
   // that one batch (batchId is always provided here).
-  async function handleRecordSale(productId, quantity, totalAmount, batchId) {
+  async function handleRecordSale(productId, quantity, totalAmount, batchId, saleDate) {
     await api.recordSale({
       product_id: productId,
       quantity_sold: quantity,
       total_amount_received: totalAmount,
-      batch_id: batchId
+      batch_id: batchId,
+      sale_date: saleDate
     });
     showToast('Sale logged.');
     setSellingBatch(null);
@@ -106,8 +134,9 @@ export default function App() {
     return <LoginScreen onAuthenticated={handleAuthenticated} />;
   }
 
-  const activeBatches = batches.filter((b) => b.status === 'active');
-  const soldOutBatches = batches.filter((b) => b.status === 'sold_out');
+  const visibleBatches = batches.filter((b) => batchVisibleInMonth(b, stockMonth));
+  const activeBatches = visibleBatches.filter((b) => statusForMonth(b, stockMonth) === 'active');
+  const soldOutBatches = visibleBatches.filter((b) => statusForMonth(b, stockMonth) === 'sold_out');
 
   return (
     <div className="app-shell">
@@ -145,6 +174,23 @@ export default function App() {
           <>
             <NewBatchForm products={products} onCreate={handleCreateBatch} submitting={creatingBatch} />
 
+            <div className="filter-bar">
+              <div className="field" style={{ maxWidth: 220 }}>
+                <label className="field-label">View month</label>
+                <input type="month" value={stockMonth} onChange={(e) => setStockMonth(e.target.value)} />
+              </div>
+              {stockMonth && (
+                <button type="button" className="btn btn-secondary" style={{ alignSelf: 'flex-end' }} onClick={() => setStockMonth('')}>
+                  Clear filter
+                </button>
+              )}
+              {stockMonth && (
+                <span className="eyebrow" style={{ alignSelf: 'flex-end' }}>
+                  Showing batches as they stood at the end of {stockMonth}
+                </span>
+              )}
+            </div>
+
             <div className="section-head">
               <span className="section-title">Active Batches</span>
               <span className="eyebrow">{activeBatches.length} in stock</span>
@@ -155,12 +201,18 @@ export default function App() {
             ) : activeBatches.length === 0 ? (
               <div className="empty-state">
                 <span className="eyebrow">Yard is empty</span>
-                Log a delivery above to start tracking stock.
+                {stockMonth ? 'No active batches for this month.' : 'Log a delivery above to start tracking stock.'}
               </div>
             ) : (
               <div className="batch-grid">
                 {activeBatches.map((b) => (
-                  <BatchCard key={b.id} batch={b} onSell={setSellingBatch} />
+                  <BatchCard
+                    key={b.id}
+                    batch={b}
+                    viewMonth={stockMonth}
+                    onSell={setSellingBatch}
+                    onDelete={handleDeleteBatch}
+                  />
                 ))}
               </div>
             )}
@@ -173,7 +225,13 @@ export default function App() {
                 </div>
                 <div className="batch-grid">
                   {soldOutBatches.map((b) => (
-                    <BatchCard key={b.id} batch={b} onSell={setSellingBatch} />
+                    <BatchCard
+                      key={b.id}
+                      batch={b}
+                      viewMonth={stockMonth}
+                      onSell={setSellingBatch}
+                      onDelete={handleDeleteBatch}
+                    />
                   ))}
                 </div>
               </>

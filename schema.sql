@@ -40,7 +40,10 @@ CREATE TABLE IF NOT EXISTS inventory_batches (
   quantity_bought INT NOT NULL CHECK (quantity_bought > 0),
   quantity_remaining INT NOT NULL CHECK (quantity_remaining >= 0),
   status batch_status_enum DEFAULT 'active',
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  -- v4: set the moment a sale brings quantity_remaining to 0, using that
+  -- sale's (possibly backdated) date — not necessarily real "now()".
+  closed_at TIMESTAMP WITH TIME ZONE NULL
 );
 
 CREATE TABLE IF NOT EXISTS sales (
@@ -86,4 +89,23 @@ CREATE INDEX IF NOT EXISTS idx_allocations_batch_id ON sale_batch_allocations(ba
 -- create a product per distinct old item_name, backfill product_id on
 -- inventory_batches, then for each old sale look up which batch_id it
 -- pointed to and insert one sale_batch_allocations row per old sale.
+-- ---------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------
+-- UPGRADING FROM v3 (adds closed_at only — safe to run on an existing
+-- v3 database, no data loss):
+--
+--   ALTER TABLE inventory_batches ADD COLUMN IF NOT EXISTS closed_at TIMESTAMP WITH TIME ZONE NULL;
+--
+--   -- Optional backfill: approximate closed_at for batches that are
+--   -- already sold_out, using the latest sale that touched them.
+--   UPDATE inventory_batches b
+--   SET closed_at = sub.last_sale_at
+--   FROM (
+--     SELECT a.batch_id, MAX(s.created_at) AS last_sale_at
+--     FROM sale_batch_allocations a
+--     JOIN sales s ON s.id = a.sale_id
+--     GROUP BY a.batch_id
+--   ) sub
+--   WHERE b.id = sub.batch_id AND b.status = 'sold_out' AND b.closed_at IS NULL;
 -- ---------------------------------------------------------------------

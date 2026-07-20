@@ -72,7 +72,8 @@ export default function LedgerTable({ products }) {
                 <th>Purchase</th>
                 <th>Sale</th>
                 <th>Amount</th>
-                <th>Held in Stock</th>
+                <th>Qty in Shop</th>
+                <th>Held in Stock ($)</th>
               </tr>
             </thead>
             <tbody>
@@ -82,6 +83,7 @@ export default function LedgerTable({ products }) {
                   <td>{r.purchase_qty ?? '—'}</td>
                   <td>{r.sale_qty ?? '—'}</td>
                   <td>{money(r.amount)}</td>
+                  <td>{r.quantity_in_shop}</td>
                   <td>{money(r.held_after)}</td>
                 </tr>
               ))}
@@ -91,8 +93,9 @@ export default function LedgerTable({ products }) {
       </div>
 
       <p className="eyebrow" style={{ marginTop: 14 }}>
-        "Held in Stock" tracks cost basis, not sale price — a purchase adds its total cost, a sale
-        subtracts only the cost of the units that left, regardless of what they sold for.
+        "Qty in Shop" is a running unit count. "Held in Stock ($)" tracks cost basis, not sale price
+        — a purchase adds its total cost, a sale subtracts only the cost of the units that left,
+        regardless of what they sold for.
       </p>
     </div>
   );

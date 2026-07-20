@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-const empty = { product_id: '', total_cost: '', quantity_bought: '' };
+const empty = { product_id: '', total_cost: '', quantity_bought: '', batch_date: '' };
 
 export default function NewBatchForm({ products, onCreate, submitting }) {
   const [form, setForm] = useState(empty);
@@ -14,7 +14,10 @@ export default function NewBatchForm({ products, onCreate, submitting }) {
     await onCreate({
       ...form,
       total_cost: parseFloat(form.total_cost),
-      quantity_bought: parseInt(form.quantity_bought, 10)
+      quantity_bought: parseInt(form.quantity_bought, 10),
+      // date-only input -> UTC midnight is fine here; omit entirely if
+      // left blank so the backend falls back to "now".
+      batch_date: form.batch_date ? new Date(`${form.batch_date}T00:00:00`).toISOString() : undefined
     });
     setForm(empty);
   }
@@ -75,7 +78,19 @@ export default function NewBatchForm({ products, onCreate, submitting }) {
             onChange={(e) => update('quantity_bought', e.target.value)}
           />
         </div>
+        <div className="field">
+          <label className="field-label">Delivery date</label>
+          <input
+            type="date"
+            value={form.batch_date}
+            onChange={(e) => update('batch_date', e.target.value)}
+          />
+        </div>
       </div>
+
+      <p className="eyebrow" style={{ marginBottom: 14 }}>
+        Leave delivery date blank to use today.
+      </p>
 
       {avgUnitCost && (
         <p className="eyebrow" style={{ marginBottom: 14 }}>

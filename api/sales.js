@@ -5,8 +5,8 @@ const sql = neon(process.env.DATABASE_URL);
 // GET  /api/sales -> per-batch profit margin analytics for closed (sold_out) batches
 // POST /api/sales -> record a sale against a PRODUCT (not a batch)
 //
-// v3 — sales are entered at the product level: { product_id, quantity_sold,
-// total_amount_received, batch_id? }.
+// Sales are entered at the product level: { product_id, quantity_sold,
+// total_amount_received, batch_id?, sale_date? }.
 //
 //   - Default (no batch_id): consume active batches for this product
 //     oldest-first (FIFO by created_at). If the oldest batch doesn't
@@ -16,6 +16,12 @@ const sql = neon(process.env.DATABASE_URL);
 //   - Override (batch_id given): the entire sale must come from that one
 //     batch. If it doesn't have enough quantity_remaining, the sale is
 //     rejected outright (no spillover) with a clear error.
+//   - sale_date (v4, optional): backdates/overrides when the sale is
+//     recorded, falling back to "now" if omitted. This timestamp is used
+//     both for the sale's own created_at AND, if this sale is the one
+//     that brings a batch's quantity_remaining to zero, for that batch's
+//     closed_at — so the Stock Yard's "Closed: ..." date reflects the
+//     sale's effective date, not whenever the request happened to run.
 //
 // Either way, sale_batch_allocations records exactly which batch(es) the
 // sale drew from and how much cost/revenue is attributed to each, which
@@ -46,7 +52,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'POST') {
-    const { product_id, quantity_sold, total_amount_received, batch_id } = req.body || {};
+    const { product_id, quantity_sold, total_amount_received, batch_id, sale_date } = req.body || {};
 
     if (!product_id || !quantity_sold || quantity_sold <= 0) {
       return res.status(400).json({ error: 'product_id and a positive quantity_sold are required.' });
@@ -54,6 +60,15 @@ export default async function handler(req, res) {
     if (!total_amount_received || total_amount_received <= 0) {
       return res.status(400).json({ error: 'A positive total_amount_received is required.' });
     }
+
+    let saleTimestamp = new Date();
+    if (sale_date) {
+      saleTimestamp = new Date(sale_date);
+      if (isNaN(saleTimestamp.getTime())) {
+        return res.status(400).json({ error: 'sale_date is not a valid date.' });
+      }
+    }
+    const saleTimestampIso = saleTimestamp.toISOString();
 
     const pool = new Pool({ connectionString: process.env.DATABASE_URL });
     const client = await pool.connect();
@@ -107,10 +122,10 @@ export default async function handler(req, res) {
       const costOfGoodsSold = allocations.reduce((sum, a) => sum + a.cost, 0);
 
       const { rows: saleRows } = await client.query(
-        `INSERT INTO sales (product_id, quantity_sold, total_amount_received, cost_of_goods_sold)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO sales (product_id, quantity_sold, total_amount_received, cost_of_goods_sold, created_at)
+         VALUES ($1, $2, $3, $4, $5)
          RETURNING id, product_id, quantity_sold, total_amount_received, cost_of_goods_sold, created_at`,
-        [product_id, quantity_sold, total_amount_received, costOfGoodsSold]
+        [product_id, quantity_sold, total_amount_received, costOfGoodsSold, saleTimestampIso]
       );
       const sale = saleRows[0];
 
@@ -119,8 +134,12 @@ export default async function handler(req, res) {
         const newStatus = newRemaining === 0 ? 'sold_out' : 'active';
 
         await client.query(
-          `UPDATE inventory_batches SET quantity_remaining = $1, status = $2 WHERE id = $3`,
-          [newRemaining, newStatus, alloc.batch.id]
+          `UPDATE inventory_batches
+           SET quantity_remaining = $1,
+               status = $2,
+               closed_at = CASE WHEN $2 = 'sold_out' THEN $4::timestamptz ELSE closed_at END
+           WHERE id = $3`,
+          [newRemaining, newStatus, alloc.batch.id, saleTimestampIso]
         );
 
         await client.query(
