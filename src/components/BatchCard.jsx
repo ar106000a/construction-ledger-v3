@@ -33,7 +33,7 @@ export default function BatchCard({ batch, viewMonth, onSell, onDelete }) {
     ? Math.round((quantity_remaining / quantity_bought) * 100)
     : 0;
 
-  const money = (n) => `$${Number(n).toFixed(2)}`;
+  const money = (n) => `Rs. ${Number(n).toFixed(2)}`;
   const shortDate = (iso) => new Date(iso).toLocaleDateString();
 
   async function handleDelete() {

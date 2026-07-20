@@ -27,7 +27,7 @@ export default function LedgerTable({ products }) {
     };
   }, [productId]);
 
-  const money = (n) => `$${Number(n).toFixed(2)}`;
+  const money = (n) => `Rs.${Number(n).toFixed(2)}`;
 
   return (
     <div>
@@ -73,7 +73,7 @@ export default function LedgerTable({ products }) {
                 <th>Sale</th>
                 <th>Amount</th>
                 <th>Qty in Shop</th>
-                <th>Held in Stock ($)</th>
+                <th>Held in Stock (Rs.)</th>
               </tr>
             </thead>
             <tbody>
@@ -93,7 +93,7 @@ export default function LedgerTable({ products }) {
       </div>
 
       <p className="eyebrow" style={{ marginTop: 14 }}>
-        "Qty in Shop" is a running unit count. "Held in Stock ($)" tracks cost basis, not sale price
+        "Qty in Shop" is a running unit count. "Held in Stock (Rs.)" tracks cost basis, not sale price
         — a purchase adds its total cost, a sale subtracts only the cost of the units that left,
         regardless of what they sold for.
       </p>

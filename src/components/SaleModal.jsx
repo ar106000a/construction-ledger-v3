@@ -85,14 +85,14 @@ export default function SaleModal({ batch, onClose, onSubmit }) {
           style={{ marginBottom: 12 }}
         />
 
-        <label className="field-label">Total amount received ($)</label>
+        <label className="field-label">Total amount received (Rs.)</label>
         <input
           type="number"
           step="0.01"
           min="0.01"
           value={totalAmount}
           onChange={(e) => setTotalAmount(e.target.value)}
-          placeholder={`avg cost was $${batch.avg_cost_per_unit}`}
+          placeholder={`avg cost was Rs.${batch.avg_cost_per_unit}`}
           required
           style={{ marginBottom: 12 }}
         />

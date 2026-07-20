@@ -57,7 +57,7 @@ export default function NewBatchForm({ products, onCreate, submitting }) {
           </select>
         </div>
         <div className="field">
-          <label className="field-label">Total batch cost ($)</label>
+          <label className="field-label">Total batch cost (Rs.)</label>
           <input
             required
             type="number"

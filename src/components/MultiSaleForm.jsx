@@ -139,7 +139,7 @@ export default function MultiSaleForm({ products, onSold }) {
             />
           </div>
           <div className="field">
-            <label className="field-label">Total amount ($)</label>
+            <label className="field-label">Total amount (Rs.)</label>
             <input
               required
               type="number"

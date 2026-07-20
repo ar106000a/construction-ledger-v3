@@ -22,7 +22,7 @@ function exportToCSV(rows) {
 }
 
 export default function AnalyticsTable({ rows }) {
-  const money = (n) => `$${Number(n).toFixed(2)}`;
+  const money = (n) => `Rs. ${Number(n).toFixed(2)}`;
 
   return (
     <div>
